@@ -1,0 +1,62 @@
+# 《AI 辅助写作履历与合规审计报告》白盒规则表
+#
+# 依据：《规范研究生学位论文与实践成果中人工智能工具使用指南》
+#       （中国学位与研究生教育学会，2026-05-14 发布）第 5、6 条
+# 用途：脚本据此对每个 ai-usage 声明项做三态判定（辅助 / 禁止 / 待确认）
+#
+# 判定规则（脚本实现逻辑）——对每个 ai-usage 声明项，取 stage + purpose：
+#   1. purpose 命中 ambiguous_keywords → ambiguous（黄）
+#   2. purpose 命中该 stage 的 forbid → forbid（红）
+#   3. purpose 命中该 stage 的 assist → assist（绿）
+#   4. 其余（规则表未覆盖）→ ambiguous（黄）
+#
+# 说明：本文件是中文内容的唯一数据源。R 代码保持纯 ASCII，
+#       中文标签一律从本文件读入（规避 Windows 上 knitr 对硬编码中文的转义）。
+
+version: "0.1"
+
+# 环节 × 用途的合规规则。assist/forbid 用「最小特征词」，脚本以子串匹配
+# purpose（如「梳理」可命中「梳理 35 篇文献脉络」）。判定优先级：
+# ambiguous > forbid > assist，命中即停。
+
+stages:
+  - stage: "选题与研究设计"
+    assist: ["启发", "检索", "对比"]
+    forbid: ["选题确定", "方案设计", "创新点"]
+  - stage: "文献综述"
+    assist: ["整理", "梳理", "检索", "脉络"]
+    forbid: ["生成综述", "综述正文", "直接生成"]
+  - stage: "论文撰写"
+    assist: ["表达", "语法", "检查"]
+    forbid: ["核心论点", "论证", "结论", "代写"]
+  - stage: "数据处理"
+    assist: ["调试", "推荐"]
+    forbid: ["原始数据", "篡改", "替代"]
+  - stage: "图表"
+    assist: ["推荐", "辅助制图"]
+    forbid: ["结果图"]
+  - stage: "答辩展示"
+    assist: ["准备"]
+    forbid: ["答辩PPT", "答辩陈述"]
+
+# 横切模糊项：purpose 命中任一关键词即判「待确认」（各校口径不一，须人工确认）
+ambiguous_keywords: ["润色", "翻译", "改写", "降重"]
+
+# 判定状态码 → 中文标签 / 徽标
+labels:
+  verdict:
+    assist: "辅助"
+    forbid: "禁止"
+    ambiguous: "待确认"
+  verdict_badge:
+    assist: "辅助"
+    forbid: "禁止"
+    ambiguous: "待确认"
+  empty: "（无内容）"
+  no_decl: "未在论文主文件 frontmatter 中找到 ai-usage 声明。请按契约补充后再渲染。"
+  columns:
+    summary: ["判定", "次数"]
+    decl: ["工具", "版本", "环节", "具体用途", "模式", "覆盖范围", "验证过程"]
+    timeline: ["日期", "提交", "环节", "具体用途", "模式"]
+    diff: ["提交", "新增行", "删除行"]
+    verdict: ["环节", "具体用途", "判定"]

@@ -1,0 +1,23 @@
+Package: aiAuditR
+Type: Package
+Title: Audit Trail for AI-Assisted Thesis Writing
+Version: 0.0.0.9000
+Authors@R: 
+    person("Run", "Yuan", email = "yrun@ujs.edu.cn", role = c("aut", "cre"))
+Description: 白盒规则引擎配合 Git 留痕，将学位论文 frontmatter 中的
+    ai-usage 声明编译为合规审计报告，实现「声明—证据—判定」框架。
+    判定为三态（辅助/禁止/待确认），只判「环节落区」、不判「声明真假」，
+    直接对接《规范研究生学位论文与实践成果中人工智能工具使用指南》。
+License: MIT + file LICENSE
+Encoding: UTF-8
+LazyData: true
+Depends: 
+    R (>= 4.1.0)
+Imports: 
+    yaml
+Suggests: 
+    testthat (>= 3.0.0),
+    knitr,
+    rmarkdown
+Config/testthat/edition: 3
+RoxygenNote: 7.3.2

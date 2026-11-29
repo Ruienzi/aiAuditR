@@ -1,0 +1,43 @@
+---
+title: "aiAuditR 快速上手"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{aiAuditR 快速上手}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+aiAuditR 把学位论文的 AI 使用声明编译成合规审计报告，实现「声明—证据—判定」框架。
+
+## 三个环节
+
+- **声明**：`read_ai_usage()` 读 frontmatter 的 `ai-usage` 七要素；
+- **证据**：`commit_date()` / `commit_diff()` 从 git 提交史取证据；
+- **判定**：`judge_ai_usage()` 用白盒规则做三态判定。
+
+## 最小示例
+
+```{r}
+library(aiAuditR)
+rules <- read_rules()
+usage <- data.frame(
+  tool = "ChatGPT", version = "4o", url = "https://example.com",
+  purpose = "梳理 35 篇文献脉络", stage = "文献综述",
+  params = NA, verified = NA, mode = NA, commit = NA, scope = NA,
+  stringsAsFactors = FALSE
+)
+judge_ai_usage(usage, rules)$verdict   # -> "assist"
+```
+
+## 完整报告
+
+```{r eval = FALSE}
+rep <- build_report("/path/to/thesis", "index.qmd")
+rep$usage   # verdict / date / added / deleted
+```
+
+详细用法见包 README 与内置模板 `inst/templates/ai-audit-report.qmd`。

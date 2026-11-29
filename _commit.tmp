@@ -1,0 +1,16 @@
+feat: aiAuditR 首版开源——AI 写作留痕审计报告生成器
+
+把学位论文 frontmatter 的 ai-usage 声明与 git 提交史编译成
+导师可读、可打印的合规审计报告，实现「声明—证据—判定」框架。
+
+- 8 个导出函数：声明层 read_ai_usage/extract_frontmatter、证据层
+  commit_date/commit_diff、判定层 read_rules/judge_ai_usage/verdict_badge、
+  组装层 build_report
+- 白盒三态规则表（辅助/禁止/待确认），只判环节落区、不判声明真假；
+  规则表为纯文本 YAML，各校可按细则增补
+- 报告模板含声明表、写作履历时间线、人机修改统计、三态判定四块
+- 修复 Windows 非 UTF-8 locale 下的编码缺陷：测试源码纯 ASCII（中文用
+  \uXXXX 转义 + writeBin 写 UTF-8 字节），read_ai_usage 输出统一
+  enc2utf8；测试全绿
+- README 补 Windows 三坑解法（locale 转义、代码块隐藏、.Rmd 扩展名）
+- MIT 许可，作者袁润

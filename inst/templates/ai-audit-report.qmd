@@ -1,0 +1,155 @@
+---
+title: "AI 辅助写作履历与合规审计报告"
+subtitle: "留痕整理 · 白盒判定"
+params:
+  repo_path: "."
+  thesis_qmd: "index.qmd"
+  rules_file: null
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 2
+    embed-resources: true
+    lang: zh
+  pdf:
+    documentclass: ctexart
+    pdf-engine: xelatex
+    lang: zh
+execute:
+  echo: false
+  warning: false
+---
+
+```{r}
+#| label: setup
+library(aiAuditR)
+rules_file <- if (is.null(params$rules_file)) {
+  system.file("rules", "ai-audit-rules.yaml", package = "aiAuditR")
+} else {
+  params$rules_file
+}
+rep <- build_report(params$repo_path, params$thesis_qmd, rules_file)
+usage <- rep$usage
+rules <- rep$rules
+lab <- rules$labels
+has_usage <- nrow(usage) > 0
+```
+
+# 报告说明
+
+本报告由 `ai-audit-report.qmd` 自动生成：从学位论文主文件的 `frontmatter` 读入 `ai-usage` 声明，从 `git` 仓库取提交日期与增删行数，再对照白盒规则表，对每一次 AI 使用做三态判定。可直接打印，作为学位论文答辩的附录递交。
+
+::: {.callout-warning}
+## 一个诚实的边界：留痕整理 ≠ 检测替代
+
+`git log` 只能证明「提交了」，不能证明「这次提交真是 AI 生成的」——提交信息是作者自己写的。本报告做的是把你**声称的过程**编译成可读、可打印、可审计的成品，但过程本身是否真实，仍依赖作者的诚信声明。
+
+它和「检测」的根本区别：**检测在事后猜真假（且标准不一），本报告在源头做留痕（且规则白盒）**。脚本不猜作者真假，只把「作者自己声明的用途」对照规则表显式标色。
+:::
+
+```{r}
+#| label: overview
+#| include: false
+if (has_usage) {
+  n_aux <- sum(usage$verdict == "assist")
+  n_forbid <- sum(usage$verdict == "forbid")
+  n_amb <- sum(usage$verdict == "ambiguous")
+} else {
+  n_aux <- n_forbid <- n_amb <- 0L
+}
+```
+
+# 总览
+
+本论文共声明 AI 使用 **`r if (has_usage) nrow(usage) else 0`** 次：
+
+```{r}
+#| label: summary-table
+if (has_usage) {
+  data.frame(
+    verdict = unlist(lab$verdict_badge[c("assist", "forbid", "ambiguous")],
+                     use.names = FALSE),
+    count = c(n_aux, n_forbid, n_amb)
+  ) |> knitr::kable(col.names = lab$columns$summary)
+} else {
+  cat(lab$no_decl)
+}
+```
+
+# ① 声明表（frontmatter `ai-usage`）
+
+```{r}
+#| label: declaration-table
+if (has_usage) {
+  usage[, c("tool", "version", "stage", "purpose", "mode", "scope", "verified")] |>
+    knitr::kable(col.names = lab$columns$decl)
+} else {
+  cat(lab$empty)
+}
+```
+
+# ② 写作履历时间线
+
+按提交日期排序的 AI 使用履历；`commit` 为空表示该声明项未关联 git 提交。
+
+```{r}
+#| label: timeline
+if (has_usage) {
+  tl <- usage[, c("commit", "date", "stage", "purpose", "mode")]
+  tl$date_short <- ifelse(is.na(tl$date), "-", substr(tl$date, 1, 10))
+  tl$commit_short <- ifelse(is.na(tl$commit), "-", tl$commit)
+  tl <- tl[order(tl$date_short, na.last = TRUE), ]
+  tl[, c("date_short", "commit_short", "stage", "purpose", "mode")] |>
+    knitr::kable(col.names = lab$columns$timeline)
+} else {
+  cat(lab$empty)
+}
+```
+
+# ③ 人机修改统计
+
+每个 AI 相关提交的增删行数，佐证「AI 参与了哪些修改」。
+
+```{r}
+#| label: diff-stat
+if (has_usage) {
+  st <- usage[, c("commit", "added", "deleted")]
+  st$commit_short <- ifelse(is.na(st$commit), "-", st$commit)
+  st$added <- ifelse(is.na(st$added), 0, st$added)
+  st$deleted <- ifelse(is.na(st$deleted), 0, st$deleted)
+  st[, c("commit_short", "added", "deleted")] |>
+    knitr::kable(col.names = lab$columns$diff)
+  tot_added <- sum(st$added, na.rm = TRUE)
+  tot_deleted <- sum(st$deleted, na.rm = TRUE)
+} else {
+  cat(lab$empty)
+}
+```
+
+`r if (has_usage) paste0("合计：**新增 ", tot_added, " 行，删除 ", tot_deleted, " 行**。") else ""`
+
+# ④ 三态合规判定（白盒）
+
+对照《研究生 AI 使用指南》第 5/6 条，对每个声明项的「环节 + 用途」做三态判定。
+
+```{r}
+#| label: verdict-table
+if (has_usage) {
+  vd <- usage[, c("stage", "purpose", "verdict")]
+  vd$verdict <- verdict_badge(vd$verdict, lab)
+  vd |> knitr::kable(col.names = lab$columns$verdict)
+} else {
+  cat(lab$empty)
+}
+```
+
+::: {.callout-note}
+## 判定口径
+
+- **辅助**：用途命中该环节「可用」清单（《指南》第 5 条）；
+- **禁止**：用途命中该环节「禁止」清单（《指南》第 6 条）；
+- **待确认**：用途命中横切模糊项（润色/翻译/改写/降重）或规则表未覆盖，须查本校细则人工确认。
+
+规则表默认内置 `ai-audit-rules.yaml`，可传 `-P rules_file:...` 换成各校增补版本。
+:::
